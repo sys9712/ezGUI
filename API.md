@@ -1,629 +1,422 @@
 # 📚 ezGUI 3.0 Next-Gen 完整 API 規格參考手冊
 
-> 本手冊詳細記錄 ezGUI 3.0 中所有公開類別、容器、元件、對話框與輔助函式之完整參數規格、預設值、方法與回傳型別。
+> 本手冊完整記錄 **ezGUI 3.0**（`__version__ = "3.0.0"`）所有公開與核心模組之類別、HTML 標籤風格工廠方法、函式簽名、參數預設值、屬性、方法、事件契約與回傳型別。所有規格均與實際原始碼完全同步。
 
 ---
 
 ## 📑 目錄
 
 1. [套件總覽與全域導出](#1-套件總覽與全域導出)
-2. [核心應用模組 (ezgui.app)](#2-核心應用模組-ezguiapp)
+2. [HTML 標籤風格工廠方法總表 (`View`)](#2-html-標籤風格工廠方法總表-view)
+3. [核心應用模組 (`ezgui.app`)](#3-核心應用模組-ezguiapp)
    - [App](#app)
    - [Page](#page)
    - [enable_high_dpi](#enable_high_dpi)
-3. [核心基礎模組 (ezgui.core)](#3-核心基礎模組-ezguicore)
-   - [ValuesDict (雙向綁定代理字典)](#valuesdict)
-   - [Component 與 ComponentMixin 基底類別](#component-與-componentmixin)
-   - [色彩與無障礙演算法](#色彩與無障礙演算法)
-4. [排版容器模組 (ezgui.containers)](#4-排版容器模組-ezguicontainers)
-   - [View (滾動視圖)](#view)
-   - [Row (水平排版)](#row)
-   - [Col (垂直分欄)](#col)
-   - [Grid (等寬網格)](#grid)
-   - [Card (卡片外框)](#card)
-   - [Form (表單驗證容器)](#form)
-   - [Fieldset (分組標題框)](#fieldset)
-   - [Details (可折疊面板)](#details)
-   - [Tabs (多分頁容器)](#tabs)
-5. [表單與基礎元件模組 (ezgui.widgets)](#5-表單與基礎元件模組-ezguiwidgets)
-   - [文字與提示元件 (Heading, Paragraph, Label, Code, Link, Badge, Banner)](#文字與提示元件)
-   - [分隔與間距元件 (Separator, Spacer)](#分隔與間距元件)
-   - [輸入控制項 (Entry, Textarea, Number, Slider)](#輸入控制項)
-   - [開關與單複選 (Switch, Checkbox, Radio, Select, MultiSelect, CheckBoxGroup)](#開關與單複選)
-   - [進階控制元件 (Button, FilePicker, ColorPicker, Rating, Search, Progress, Spinner)](#進階控制元件)
-6. [資料展示與視覺互動模組 (ezgui.datawidgets)](#6-資料展示與視覺互動模組-ezguidatawidgets)
-   - [Table (現代資料表格)](#table)
-   - [ListBox (列表選擇框)](#listbox)
-   - [TreeView (階層樹狀目錄)](#treeview)
-   - [Image (本機與快取圖像)](#image)
-   - [Canvas (向量幾何畫布)](#canvas)
-7. [對話框與通知系統 (ezgui.dialogs)](#7-對話框與通知系統-ezguidialogs)
-   - [alert, confirm, prompt, choice](#標準模態對話框)
-   - [toast (輕量浮動通知)](#toast)
-   - [form_dialog (動態表單視窗)](#form_dialog)
-   - [open_file, save_as (檔案選擇器)](#檔案選擇對話框)
+4. [核心基礎模組 (`ezgui.core`)](#4-核心基礎模組-ezguicore)
+   - [主題與色彩演算法](#主題與色彩演算法)
+   - [字型、樣式與即時換膚](#字型樣式與即時換膚)
+   - [跨平台高對比按鈕 (`FlatButton`, `create_button`)](#跨平台高對比按鈕-flatbutton-create_button)
+   - [響應式字典 (`ValuesDict`)](#響應式字典-valuesdict)
+   - [事件調度與全域狀態 (`call_handler`, `get_current_app` 等)](#事件調度與全域狀態)
+   - [元件基底 (`ComponentMixin`, `Component`) 與排版/樣式參數](#元件基底-componentmixin-component)
+5. [排版容器模組 (`ezgui.containers`)](#5-排版容器模組-ezguicontainers)
+6. [基礎與表單元件模組 (`ezgui.widgets`)](#6-基礎與表單元件模組-ezguiwidgets)
+7. [資料展示與視覺互動模組 (`ezgui.datawidgets`)](#7-資料展示與視覺互動模組-ezguidatawidgets)
+8. [對話框與通知系統 (`ezgui.dialogs`)](#8-對話框與通知系統-ezguidialogs)
 
 ---
 
 ## 1. 套件總覽與全域導出
 
-使用者可直接透過頂層套件匯入所有常用類別與函式：
+同時支援 `from ezgui import ...`（套件內部）與 `from ezGUI import ...`（專案根目錄封裝）。頂層 `__all__` 導出清單如下：
+
 ```python
 from ezgui import (
-    App, Page, View, Row, Col, Grid, Card, Form, Fieldset, Details, Tabs,
-    Heading, Paragraph, Label, Code, Link, Separator, Spacer, Badge, Banner,
-    Entry, Textarea, Number, Slider, Switch, Checkbox, Radio, Select,
-    MultiSelect, CheckBoxGroup, Button, FilePicker, ColorPicker, Rating, Search,
-    Progress, Spinner, Table, ListBox, TreeView, Image, Canvas,
-    alert, confirm, prompt, choice, toast, form_dialog, open_file, save_as,
+    # 核心與主題
+    App, Page, enable_high_dpi, THEMES, get_theme, resolve_theme,
+    system_theme, Component, ComponentMixin, ValuesDict, __version__,
+    # 容器
+    View, Container, Div, Row, Col, Grid, Card, Form,
+    Fieldset, Group, Tabs, Details,
+    # 基礎與表單元件（26 款）
+    Heading, Paragraph, Label, Code, Link, Separator, Spacer,
+    Badge, Banner, Entry, Textarea, Number, Slider, Progress,
+    Spinner, Checkbox, Switch, Radio, Select, MultiSelect,
+    CheckBoxGroup, Button, FilePicker, ColorPicker, Rating, Search,
+    # 資料展示與圖形（5 款）
+    Table, ListBox, TreeView, Image, Canvas,
+    # 對話框與通知（8 個函式）
+    alert, confirm, prompt, choice, toast, open_file, save_as, form_dialog,
 )
 ```
 
+> 進階核心工具（如 `FlatButton`, `create_button`, `contrast_ratio`, `readable_fg`, `mix_color`, `font_of`, `safe_configure`, `style_widget`, `mark_theme`, `recolor_tree`, `call_handler`, `get_current_app`, `set_current_app`, `get_active_view`）可從 `ezgui.core` 匯入。
+
 ---
 
-## 2. 核心應用模組 (ezgui.app)
+## 2. HTML 標籤風格工廠方法總表 (`View`)
 
-### `App`
-應用程式主視窗實例，管理全域事件迴圈、主題樣式、雙向資料字典與非同步任務佇列。
+`App`、`Page` 以及所有 `Container` 子類別（`Div`, `Row`, `Col`, `Grid`, `Card`, `Form`, `Fieldset`, `Group`, `Tabs`, `Details`）皆繼承自 `View`，因此在任意容器或 `with` 作用域中，皆可使用下列 HTML 語意風格方法建立元件並自動排版與登錄至 `app.values`：
 
-#### 建構子參數
+### 2.1 標題、文字與裝飾
+| 工廠方法 | HTML 對應 | 建立之類別 | 說明 |
+| :--- | :--- | :--- | :--- |
+| `heading(text="", level=1, **kw)` | `<h1>`~`<h6>` | `Heading` | 階層標題，`level` 範圍 `1`~`6` |
+| `h1()`、`h2()`、`h3()`、`h4()`、`h5()`、`h6()` | `<h1>`~`<h6>` | `Heading` | `heading(text, level=1..6)` 語意捷徑 |
+| `p(text="", **kw)` | `<p>` | `Paragraph` | 自動換行段落文字 |
+| `text(text="", **kw)` | `<p>` | `Paragraph` | `p()` 的別名 |
+| `label(text="", **kw)` | `<label>` / `<span>` | `Label` | 單行純文字標籤 |
+| `code(text="", **kw)` | `<pre><code>` | `Code` | 等寬唯讀程式碼區塊 |
+| `link(text=None, url=None, onclick=None, **kw)` | `<a>` | `Link` | 超連結文字（開瀏覽器或觸發回呼） |
+| `hr(**kw)` | `<hr>` | `Separator` | 水平分隔細線（`Row.hr()` 會同時換行） |
+| `br(height=8, **kw)` | `<br>` | `Spacer` | 垂直空白間隔（`Row.br()` 會強制換行） |
+| `badge(text="", kind="primary", **kw)` | Badge | `Badge` | 彩色小膠囊標籤 |
+| `banner(text="", kind="info", closable=True, **kw)` | Alert Banner | `Banner` | 整行提示橫幅（可選關閉鈕） |
+
+### 2.2 表單與輸入控制項
+| 工廠方法 | HTML 對應 | 建立之類別 | 說明 |
+| :--- | :--- | :--- | :--- |
+| `input(name=None, label=None, placeholder=None, default="", password=False, required=False, **kw)` | `<input type="text">` | `Entry` | 單行文字輸入框（覆蓋式 placeholder） |
+| `password(name=None, label=None, placeholder=None, **kw)` | `<input type="password">` | `Entry` | 密碼遮罩輸入框（`password=True`） |
+| `textarea(name=None, label=None, default="", height=5, **kw)` | `<textarea>` | `Textarea` | 多行文字輸入框（附垂直捲軸） |
+| `number(name=None, label=None, default=0, minimum=None, maximum=None, step=1, integer=False, **kw)` | `<input type="number">` | `Number` | 數字微調輸入框（Spinbox） |
+| `slider(name=None, label=None, default=0, minimum=0, maximum=100, step=1, show_value=True, **kw)` | `<input type="range">` | `Slider` | 互動式滑桿（`ttk.Scale`） |
+| `range(*args, **kwargs)` | `<input type="range">` | `Slider` | `slider()` 的 HTML 別名 |
+| `progress(name=None, value=0, maximum=100, label=None, **kw)` | `<progress>` | `Progress` | 確定性進度條 |
+| `spinner(label=None, **kw)` | Spinner | `Spinner` | 循環忙碌指示器 |
+| `checkbox(name=None, text="", checked=False, **kw)` | `<input type="checkbox">` | `Checkbox` | 單一核取方塊 |
+| `switch(name=None, text="", checked=False, **kw)` | Toggle Switch | `Switch` | ON/OFF 開關按鈕 |
+| `select(name=None, choices=(), default=None, label=None, **kw)` | `<select>` | `Select` | 下拉式單選清單（Combobox） |
+| `multiselect(name=None, choices=(), default=(), label=None, **kw)` | `<select multiple>` | `MultiSelect` | 多選清單框 |
+| `radio(name=None, choices=(), default=None, label=None, vertical=True, **kw)` | `<input type="radio">` | `Radio` | 單選按鈕群組 |
+| `checkbox_group(name=None, choices=(), default=(), label=None, vertical=True, **kw)` | Checkbox Group | `CheckBoxGroup` | 多選方塊群組 |
+| `button(text="確定", onclick=None, kind="primary", **kw)` | `<button>` | `Button` | 語意按鈕（支援 `set_loading()`） |
+| `file(name=None, mode="open", default="", label=None, **kw)` | `<input type="file">` | `FilePicker` | 檔案／資料夾選取器 |
+| `color(name=None, default="#2563eb", label=None, **kw)` | `<input type="color">` | `ColorPicker` | 系統調色盤按鈕 |
+| `rating(name=None, value=0, maximum=5, label=None, **kw)` | Rating | `Rating` | 星等評分（★ / ☆） |
+| `search(name=None, placeholder="搜尋...", on_search=None, **kw)` | `<input type="search">` | `Search` | 輸入框＋搜尋按鈕組合 |
+
+### 2.3 資料展示與圖形
+| 工廠方法 | HTML 對應 | 建立之類別 | 說明 |
+| :--- | :--- | :--- | :--- |
+| `table(name=None, headers=(), rows=None, stripe=True, sortable=True, **kw)` | `<table>` | `Table` | 支援排序、篩選與斑馬紋的表格 |
+| `list(name=None, items=(), multiple=False, **kw)` | List | `ListBox` | 單／多選清單框 |
+| `tree(name=None, **kw)` | Tree | `TreeView` | 階層樹狀檢視 |
+| `image(path=None, width=None, height=None, **kw)` | `<img>` | `Image` | 圖片展示（亦接受 `source=`、`size=`、`alt=`） |
+| `canvas(name=None, width=300, height=200, **kw)` | `<canvas>` | `Canvas` | 向量幾何繪圖畫布 |
+
+### 2.4 版面與語意容器（全支援 `with` 上下文管理器）
+| 工廠方法 | HTML 對應 | 建立之類別 | 說明 |
+| :--- | :--- | :--- | :--- |
+| `div(name=None, style=None, **kw)` | `<div>` | `Div` | 通用區塊容器 |
+| `row(name=None, **kw)` | Flex Row | `Row` | 水平排列容器 |
+| `col(name=None, **kw)` | Flex Column | `Col` | 垂直排列容器 |
+| `grid(cols=2, name=None, **kw)` | CSS Grid | `Grid` | 固定欄數格狀網格容器 |
+| `card(title=None, subtitle=None, name=None, **kw)` | Card | `Card` | 含外框、內距與選配標題的卡片容器 |
+| `form(name=None, on_submit=None, **kw)` | `<form>` | `Form` | 表單容器（驗證與資料收集） |
+| `fieldset(title="", name=None, **kw)` | `<fieldset>` | `Fieldset` | 帶外框與標題的群組框 |
+| `group(title="", name=None, **kw)` | `<fieldset>` | `Fieldset` | `fieldset()` 的別名 |
+| `tabs(name=None, **kw)` | Tabs | `Tabs` | 多分頁導覽控制項 |
+| `details(summary="詳細資訊", text=None, name=None, open_=False, **kw)` | `<details>` | `Details` | 可折疊展開收合區塊 |
+
+---
+
+## 3. 核心應用模組 (`ezgui.app`)
+
+### `App(View)`
+頂層應用程式與主視窗類別。支援 `with App(...) as app:` 上下文管理器（離開時自動呼叫 `close()`）。
+
+#### 建構子簽名
 ```python
 App(
     title: str = "ezGUI 應用程式",
-    size: tuple[int, int] = (900, 650),
-    min_size: tuple[int, int] = (600, 450),
-    resizable: tuple[bool, bool] = (True, True),
-    theme: str = "light",
-    high_dpi: bool = True,
-    icon: str | None = None,
+    width: int = 800,
+    height: int = 600,
+    size: Optional[Tuple[int, int]] = None,
+    min_size: Optional[Tuple[int, int]] = None,
+    theme: str = "auto",
+    resizable: Union[bool, Tuple[bool, bool]] = True,
+    icon: Optional[str] = None,
+    status: str = "",
+    dpi_aware: bool = True,
+    high_dpi: Optional[bool] = None,
+    scrollable: bool = False,
 )
 ```
-- `title` (*str*)：視窗頂部標題文字。
-- `size` (*tuple[int, int]*)：初始視窗寬度與高度（以像素為單位）。
-- `min_size` (*tuple[int, int]*)：允許使用者縮放的最小寬度與高度。
-- `resizable` (*tuple[bool, bool]*)：是否允許橫向與縱向調整視窗大小。
-- `theme` (*str*)：介面色彩主題，可選 `"light"`（淺色）、`"dark"`（深色）或 `"auto"`（跟隨系統）。
-- `high_dpi` (*bool*)：是否啟用高解析度 (High-DPI) 螢幕縮放支援。
-- `icon` (*str | None*)：視窗圖示路徑 (.ico 或 .png)。
+- `size`：若提供 `(w, h)`，會覆蓋 `width` 與 `height`。
+- `min_size`：視窗最小 `(w, h)`。
+- `theme`：`"light"`、`"dark"`、`"auto"`（亦接受 `"system"`、`"自動"` 或自訂色票 `dict`）。
+- `resizable`：傳入 `bool` 同時控制雙軸，或傳 `(bool, bool)` 分別控制水平／垂直。
+- `high_dpi` / `dpi_aware`：是否於建立 `tk.Tk()` 前呼叫 `enable_high_dpi()`（`high_dpi` 優先）。
+- `scrollable`：預設首頁 `"main"` 是否啟用垂直捲動區。
 
 #### 公開屬性
-- `app.values` (*ValuesDict*)：響應式雙向資料字典，讀取或寫入將自動同步介面欄位。
-- `app.root` (*tk.Tk*)：底層 Tkinter 主視窗實例（進階使用者使用）。
-- `app.theme_mode` (*str*)：當前主題設定字串。
-- `app.theme` (*dict*)：當前生效之色票字典（包含 bg, fg, primary, border 等色碼）。
+- `app.root: tk.Tk`：底層 Tk 主視窗。
+- `app.values: ValuesDict`：全域雙向響應式資料字典。
+- `app.theme: Dict[str, str]`：目前主題色票字典副本（唯讀屬性）。
+- `app.active_view: View`：目前容器堆疊最內層之作用中容器；無 `with` 區塊時為 `current_page`。
+- `app.pages: Dict[str, Page]`：所有已建立頁面字典（初始化時自動建立 `"main"`）。
+- `app.current_page: Optional[Page]`：目前顯示的頁面。
 
-#### 主要方法
-- `app.run()` -> `None`
-  啟動應用程式主迴圈。視窗將自動居中顯示於螢幕中央。
-- `app.set_theme(mode: str)` -> `None`
-  即時切換介面主題。支援 `"light"`, `"dark"`, `"auto"`。
-- `app.run_task(worker_fn: Callable[[], Any], on_finish: Callable[[Any], None] | None = None)` -> `threading.Thread`
-  在背景執行緒中安全執行耗時操作，避免阻塞 UI 介面。
-- `app.call_soon(callback: Callable[[], Any])` -> `None`
-  將回呼函式排入主執行緒事件幫浦，確保執行緒安全的 UI 更新。
-- `app.close()` -> `None`
-  優雅關閉視窗並終止主事件迴圈。
+#### 主題、頁面與導覽方法
+- `set_theme(theme_spec: Union[str, Dict[str, str]]) -> App`：即時無閃爍切換主題並遞迴重繪整棵元件樹。
+- `page(name: str, title: Optional[str] = None, scrollable: bool = True) -> Page`：建立或取得指定名稱的頁面。
+- `go(name_or_page: Union[str, Page]) -> Page`：切換顯示指定頁面並高亮導覽列對應按鈕；頁面不存在時拋出 `KeyError`。
+- `navbar(items: Optional[Union[List[str], Dict[str, str]]] = None) -> App`：於視窗頂端建立固定導覽列。`items=None` 時自動依 `app.pages` 生成；`dict` 為 `{顯示文字: 頁面名}`；`list` 為 `[頁面名, ...]`。
 
----
+#### 資料與綁定方法
+- `set_value(name: str, value: Any) -> App`：設定具名元件數值並觸發綁定回呼。
+- `value(name: str, default: Any = None) -> Any`：讀取具名元件目前值。
+- `bind(name: str, fn: Callable[[Any], None], once: bool = False) -> App`：監聽欄位值變更；`once=True` 觸發一次後自動解除。
+- `unbind(name: Optional[str] = None, fn: Optional[Callable[..., Any]] = None) -> App`：解除指定回呼、指定欄位全部回呼或全部監聽。
 
-### `Page`
-獨立的多頁面檢視容器，可配合路由或切換功能建置多畫面應用。
+#### 視窗控制、非同步任務與生命週期方法
+- `title(text: Optional[str] = None) -> Union[str, App]`：不帶參數回傳目前標題；傳入字串則更新標題並回傳 `self`。
+- `status(text: str = "") -> App`：更新底部狀態列文字。
+- `center() -> App`：將主視窗移至螢幕正中央。
+- `icon(path: str) -> App`：設定視窗圖示（PNG/GIF）。
+- `fullscreen(enable: bool = True) -> App`：切換全螢幕模式。
+- `call_soon(fn: Callable[..., Any], *args: Any) -> None`：執行緒安全地將函式排入 Tk 主執行緒佇列（每 40ms 排空一次）。
+- `run_task(task_fn: Callable[..., Any], on_done: Optional[Callable[[Any], Any]] = None, on_error: Optional[Callable[[Exception], Any]] = None) -> threading.Thread`：於背景 Daemon 執行緒執行 `task_fn()`，完成或出錯時自動回到主執行緒呼叫 `on_done(result)` / `on_error(exc)`。
+- `on_error(fn: Callable[[Exception], Any]) -> App`：註冊全域未處理錯誤回呼。
+- `on_close(fn: Callable[[App], Any]) -> App`：註冊視窗關閉前回呼。
+- `close() -> None`：執行關閉回呼並安全銷毀視窗。
+- `run() -> None`：自動置中視窗並進入 `mainloop()`。
 
-```python
-Page(name: str, title: str = "", padding: int = 12)
-```
-
----
-
-### `enable_high_dpi`
-```python
-enable_high_dpi() -> None
-```
-自動向 Windows/Linux 作業系統宣告 DPI 感知度，防止在高解析度 4K 螢幕上產生字體模糊。
-
----
-
-## 3. 核心基礎模組 (ezgui.core)
-
-### `ValuesDict`
-繼承自 `dict` 的雙向資料連動代理字典。
-
-- **讀取值**：`app.values["username"]`
-  若底層元件已向代理註冊，會即時從該元件讀取最新值。
-- **寫入值**：`app.values["username"] = "新數值"`
-  將值寫入字典的同時，會自動觸發對應元件的 `set_value()`，將介面更新至最新狀態。
+#### 對話框快捷方法
+自動帶入 `parent=self.root` 與 `theme=self.theme` 並轉發至 `ezgui.dialogs`：
+- `app.alert(*args, **kwargs) -> None`
+- `app.confirm(*args, **kwargs) -> bool`
+- `app.prompt(*args, **kwargs) -> Optional[str]`
+- `app.choice(*args, **kwargs) -> Optional[str]`
+- `app.toast(*args, **kwargs) -> tk.Toplevel`
+- `app.open_file(*args, **kw) -> Union[str, Tuple[str, ...], None]`
+- `app.save_as(*args, **kw) -> Optional[str]`
+- `app.form_dialog(*args, **kw) -> Optional[Dict[str, Any]]`
 
 ---
 
-### `Component` 與 `ComponentMixin`
-所有 ezGUI 視覺元件之抽象基底類別。
-
-#### 生命週期與通用方法
-- `component.get_value()` -> `Any`
-  取得該元件當前的資料值。
-- `component.set_value(value: Any)` -> `None`
-  設定該元件的資料值並更新外觀。
-- `component.set_enabled(enabled: bool)` -> `None`
-  切換元件之可用/禁用 (disabled) 狀態。
-- `component.set_visible(visible: bool)` -> `None`
-  動態顯示或隱藏該元件。
-- `component.apply_theme(theme: dict)` -> `None`
-  在主題切換時由框架自動呼叫，重新套用主題色票。
-
----
-
-### 色彩與無障礙演算法
-- `contrast_ratio(hex1: str, hex2: str) -> float`
-  依據 W3C WCAG 2.1 規範計算兩色之間的相對亮度對比度比率 (1.0 至 21.0)。
-- `readable_fg(bg_hex: str) -> str`
-  自動計算最易讀的前景文字色彩。若背景偏深則回傳高對比白色 (`#f8fafc`)，否則回傳深灰黑色 (`#0f172a`)，確保符合 WCAG 2.1 AA (≥ 4.5:1) 標準。
-
----
-
-## 4. 排版容器模組 (ezgui.containers)
-
-所有容器均原生實作 Python `with` 上下文管理器協議。
-
-### `View`
-提供垂直捲動功能的頂層或區域視圖。
-```python
-View(
-    scrollable: bool = True,
-    padding: int | tuple[int, int] = 12,
-    expand: bool = True,
-)
-```
-- `scrollable` (*bool*)：當內容高度超出螢幕時，是否自動出現平滑滾動條。
-- `padding` (*int | tuple*)：內部邊距（像素）。
-
----
-
-### `Row`
-水平橫向排列容器，子元件由左向右依序並排。
-```python
-Row(
-    align: str = "center",  # 可選 "start", "center", "end", "stretch"
-    padding: int | tuple[int, int] = 0,
-    gap: int = 8,
-    expand: bool = False,
-)
-```
-
----
-
-### `Col`
-垂直直向分欄容器，子元件由上至下依序排列。
-```python
-Col(
-    align: str = "stretch",
-    padding: int | tuple[int, int] = 0,
-    gap: int = 8,
-    expand: bool = False,
-)
-```
-
----
-
-### `Grid`
-自動計算均寬的格狀網格排版容器。
-```python
-Grid(
-    cols: int = 2,
-    gap: int = 8,
-    padding: int = 0,
-    expand: bool = True,
-)
-```
-- `cols` (*int*)：每橫列容納的網格欄位數。
-
----
-
-### `Card`
-現代化卡片容器，內建圓角、精緻外框與陰影色調。
-```python
-Card(
-    padding: int = 16,
-    margin: int = 8,
-    border: bool = True,
-    expand: bool = False,
-)
-```
-
----
-
-### `Form`
-表單驗證專用容器，提供自動欄位完整性檢查。
-```python
-Form(name: str = "form", padding: int = 0)
-```
+### `Page(View)`
+可切換的獨立頁面，繼承 `View` 全部工廠方法。
+- **建構子**：`Page(app: App, name: str, title: Optional[str] = None, scrollable: bool = True)`
+- **屬性**：`name`, `title`, `scrollable`, `outer`, `canvas`（`scrollable=True` 時存在）
 - **方法**：
-  - `form.validate() -> tuple[bool, str]`
-    檢查內部所有標記為 `required=True` 的輸入元件。若所有必填欄位均有數值，回傳 `(True, "")`；若有缺漏，回傳 `(False, "錯誤原因說明")`。
+  - `to_top() -> Page`：捲動至頁面頂端。
+  - `to_bottom() -> Page`：捲動至頁面底端。
 
 ---
 
-### `Fieldset`
-帶有外圍框線與標題文字的分組群組框。
-```python
-Fieldset(title: str, padding: int = 12)
-```
+### `enable_high_dpi() -> None`
+在 Windows 平台呼叫 `SetProcessDpiAwareness(1)`（或退回 `SetProcessDPIAware()`），避免高解析度螢幕模糊。
 
 ---
 
-### `Details`
-可折疊與展開的手風琴收合面板。
-```python
-Details(title: str, open: bool = False, padding: int = 8)
-```
-- `open` (*bool*)：預設是否展開。使用者可點擊標題按鈕動態切換收合狀態。
+## 4. 核心基礎模組 (`ezgui.core`)
+
+### 主題與色彩演算法
+- **`THEMES: Dict[str, Dict[str, str]]`**：內建 `"light"` 與 `"dark"` 兩套 Tailwind Slate 色系色票，完整鍵值包含：
+  `bg`, `field`, `card`, `fg`, `muted`, `border`, `primary`, `primary_fg`, `success`, `success_fg`, `warning`, `warning_fg`, `danger`, `danger_fg`, `heading`, `link`, `stripe_even`, `stripe_odd`。
+- `system_theme() -> str`：跨平台偵測系統亮暗模式（macOS `defaults`、Windows 登錄檔 `AppsUseLightTheme`、Linux `GTK_THEME`/`gsettings`），失敗時回傳 `"light"`。
+- `resolve_theme(theme_spec: Union[str, Dict[str, str]]) -> Tuple[Dict[str, str], str]`：回傳 `(色票字典, 模式)`，模式為 `"light"` | `"dark"` | `"custom"`。
+- `get_theme(theme_spec: Union[str, Dict[str, str]]) -> Dict[str, str]`：回傳完整色票字典拷貝。
+- `contrast_ratio(color_a: str, color_b: str) -> Optional[float]`：依 W3C WCAG 2.1 公式計算相對亮度對比率（`1.0`～`21.0`）。
+- `readable_fg(bg: str, dark: str = "#0f172a", light: str = "#ffffff") -> str`：依對比度自動選擇最佳深色或淺色前景色。
+- `mix_color(color_a: str, color_b: str, weight: float = 0.5) -> str`：依權重線性混合兩個 `#RRGGBB` 色碼。
+
+### 字型、樣式與即時換膚
+- `font_of(size: int = 10, bold: bool = False, italic: bool = False, underline: bool = False, family: Optional[str] = None) -> Tuple[Any, ...]`：自動偵測系統繁體中文字型（`Microsoft JhengHei`、`PingFang TC`、`Noto Sans CJK TC`、`Noto Sans TC`、`WenQuanYi Micro Hei`、`Segoe UI`、`Arial`）。
+- `safe_configure(widget: tk.Widget, options: Dict[str, Any]) -> None`：過濾 widget 不支援的選項後安全套用，不拋出 `TclError`。
+- `mark_theme(widget: tk.Widget, **keys: str) -> None`：於 widget 上標記色彩屬性與主題語意鍵值（如 `bg="card", fg="heading"`）。
+- `style_widget(widget, style, theme, kind="default", size=10, bold=False, italic=False, underline=False) -> Dict[str, Any]`：將 `style` 字典與語意 `kind`（`card`, `field`, `primary`, `secondary`, `info`, `success`, `warning`, `danger`, `link`, `muted`, `heading`, `ghost`, `default`）轉譯並套用至 widget。若 `style` 僅指定 `bg` 未指定 `fg`，自動以 `readable_fg(bg)` 計算文字色。
+- `recolor_tree(widget: tk.Widget, theme: Dict[str, str]) -> None`：遞迴走訪整個視窗樹並依 `mark_theme` 標記即時重新上色。
+
+### 跨平台高對比按鈕 (`FlatButton`, `create_button`)
+- **`FlatButton(tk.Label)`**：基於 `tk.Label` 封裝的跨平台自繪扁平按鈕，解決 macOS Aqua 原生 `tk.Button` 忽略 `bg` 造成淺色字看不清的問題。
+  - 相容 `tk.Button` 之 `command`、`activebackground`、`activeforeground`、`disabledforeground`、`state`、`bg`/`fg`、`configure()`、`cget()`、`keys()`、`invoke()`。
+  - 內建 Hover／Press 自動調色、滑鼠拖離取消點擊、`disabled` 狀態防觸發與自動低對比文字色、`takefocus=1` 與 `<space>`／`<Return>` 鍵盤觸發。
+- **`create_button(master=None, **kw) -> tk.Widget`**：在 macOS (`sys.platform == "darwin"`) 回傳 `FlatButton`；在 Windows / Linux 回傳原生 `tk.Button`。
+
+### 響應式字典 (`ValuesDict`)
+繼承自 `dict`，透過弱引用連結 `App`：
+- `app.values[key] = val`：自動呼叫 `app.set_value(key, val)` 同步介面與觸發監聽（具 `_syncing_value` 防遞迴保護）。
+- `del app.values[key]`：移除鍵值並自動銷毀對應介面元件。
+- `app.values.snapshot() -> Dict[str, Any]`：回傳普通 `dict` 淺拷貝。
+
+### 事件調度與全域狀態
+- `call_handler(fn: Optional[Callable[..., Any]], *args: Any) -> Any`：利用 `inspect.signature` 動態檢查必要位置參數數量並安全呼叫回呼。
+- `get_current_app() -> Optional[Any]` / `set_current_app(app: Any) -> None` / `get_active_view() -> Optional[Any]`：取得或設定目前全域活躍 `App` 與作用中 `View`。
+
+### 元件基底 (`ComponentMixin`, `Component`)
+
+#### `ComponentMixin`
+所有元件與容器皆繼承：
+- `show() -> Self` / `hide() -> Self`：依排版快照還原顯示或暫時隱藏（不銷毀元件）。
+- `focus() -> Self`：使焦點目標獲得輸入焦點。
+- `enable() -> Self` / `disable() -> Self` / `readonly(enabled: bool = True) -> Self`：遞迴更新元件及子元件狀態。
+- `enabled: bool`（唯讀屬性）：回傳目前是否非 `"disabled"`。
+
+#### `Component(ComponentMixin)`
+所有資料／控制項元件之基底類別：
+- 統一讀寫：`get()`, `set(value)`, `get_value()`, `set_value(value)`, 屬性 `.value`（讀寫皆可）。
+- 事件契約：`set()` 透過 `_silent()` 保證外部 `change` 事件**恰好觸發一次**。
+- 事件註冊：`on_change(fn)`（收 `new_value`）、`on_click(fn)`（收 `component`）、`on_select(fn)`（收 `component`）。
+- **支援的排版參數 (`layout_opts`)**：`row`, `col`, `column`, `columnspan`, `rowspan`, `side`, `fill`, `expand`, `anchor`, `padx`, `pady`, `pad`, `sticky`, `ipadx`, `ipady`, `grid`。
+- **支援的樣式字典鍵值 (`style`)**：`bg`, `fg`, `size`, `bold`, `italic`, `underline`, `family`, `padding`/`pad`, `side`, `fill`, `expand`, `anchor`, `sticky`。
 
 ---
 
-### `Tabs`
-多分頁導覽標籤容器。
-```python
-with Tabs() as tabs:
-    with tabs.tab("分頁 1"):
-        Label("分頁 1 內容")
-    with tabs.tab("分頁 2"):
-        Label("分頁 2 內容")
-```
+## 5. 排版容器模組 (`ezgui.containers`)
+
+所有容器皆支援 `with container:` 語法與 `clear() -> View`（銷毀容器內所有子元件並重設格狀游標）。
+
+| 類別 | 建構子簽名（省略首參數 `view`） | 專屬屬性與方法 |
+| :--- | :--- | :--- |
+| **`View`** | `(app, master=None, frame=None, parent=None, side="top", grid_cols=None)` | 全部 40+ HTML 工廠方法、`clear()`、`__enter__`/`__exit__` |
+| **`Container`** | `(style=None, name=None, side="top", grid_cols=None, **opts)` | 同時繼承 `View` 與 `ComponentMixin`；支援 `style={"padding": n \| (x, y)}` |
+| **`Div`** | `(style=None, name=None, **opts)` | 通用 `<div>` 容器 |
+| **`Row`** | `(name=None, **opts)` | 水平排列（`side="left"`）；`br(height=8)` 強制換行、`hr(**kw)` 分隔線並換行 |
+| **`Col`** | `(name=None, **opts)` | 垂直堆疊（`side="top"`） |
+| **`Grid`** | `(cols=2, name=None, **opts)` | 固定 `cols` 欄自動計算 `(row, column)`；子元件可覆寫 `row`/`col`/`columnspan`/`rowspan`/`sticky` |
+| **`Card`** | `(title=None, subtitle=None, name=None, **opts)` | 預設 `padding=14`、`bg=theme["card"]`、1px 外框；有標題時自動加分隔線 |
+| **`Form`** | `(name=None, on_submit=None, **opts)` | 屬性 `values -> Dict[str, Any]`；`validate() -> Tuple[bool, List[str]]`（檢查直接子元件之 `required=True`）；`submit(text="送出", onclick=None, validate=True, **kw) -> Button` |
+| **`Fieldset`** / **`Group`** | `(title="", name=None, **opts)` | 帶標題外框（`tk.LabelFrame`）；`Group` 為 `Fieldset` 別名 |
+| **`Tabs`** | `(name=None, **opts)` | `tab(title, name=None, scrollable=True) -> View`（預設支援滾輪滾動）；`select(title_or_name) -> Tabs`；屬性 `tab_views` |
+| **`Details`** | `(summary="詳細資訊", text=None, name=None, open_=False, **opts)` | 可折疊面板；`toggle() -> Details`；屬性 `is_open` |
 
 ---
 
-## 5. 表單與基礎元件模組 (ezgui.widgets)
+## 6. 基礎與表單元件模組 (`ezgui.widgets`)
 
-### 文字與提示元件
+> 透過 `app.xxx(...)` 或 `container.xxx(...)` 建立時不需手動傳入第一個參數 `view`。
 
-#### `Heading`
-階層標題文字。
-```python
-Heading(text: str, level: int = 1, align: str = "left")
-```
-- `level` (*int*)：1 至 6，數字越小字級越大。
+### 6.1 顯示與裝飾元件
+| 類別 | HTML 工廠方法 | 參數簽名（不含 `view`） | `get()` 回傳 / 專屬方法 |
+| :--- | :--- | :--- | :--- |
+| **`Heading`** | `h1()`~`h6()`, `heading()` | `(text="", level=1, style=None, **opts)` | `str`；字級：`{1:24, 2:20, 3:16, 4:14, 5:12, 6:11}` |
+| **`Paragraph`** | `p()`, `text()` | `(text="", wraplength=560, style=None, **opts)` | `str` |
+| **`Label`** | `label()` | 同 `Paragraph` | `str` |
+| **`Code`** | `code()` | `(text="", height=4, style=None, **opts)` | `str`；等寬字型唯讀區塊，`set(val)` 可更新內容 |
+| **`Link`** | `link()` | `(text=None, url=None, onclick=None, **opts)` | `str`；點擊觸發 `click` 並開啟 `url` |
+| **`Separator`** | `hr()` | `(**opts)` | 1px 水平分隔線 |
+| **`Spacer`** | `br()` | `(height=8, **opts)` | 垂直空白間隔 |
+| **`Badge`** | `badge()` | `(text="", kind="primary", **opts)` | `str`；`kind`: `primary`/`info`/`success`/`warning`/`danger`/`default` |
+| **`Banner`** | `banner()` | `(text="", kind="info", closable=True, **opts)` | `str`；內建圖示與可關閉按鈕（呼叫 `hide()`） |
 
-#### `Paragraph`
-多行文字段落，支援自動換行。
-```python
-Paragraph(text: str, color: str | None = None)
-```
-
-#### `Label`
-單行文字標籤。
-```python
-Label(text: str, bold: bool = False, color: str | None = None)
-```
-
-#### `Code`
-等寬程式碼展示區塊。
-```python
-Code(code: str, language: str = "python", height: int = 6)
-```
-- `set_value(code: str)`：動態刷新程式碼字串。
-
-#### `Link`
-可點擊超連結，點擊後調用預設瀏覽器開啟 URL。
-```python
-Link(text: str, url: str)
-```
-
-#### `Badge`
-小型資訊膠囊徽章。
-```python
-Badge(text: str, variant: str = "default")
-# variant 可選: "default", "primary", "success", "warning", "danger", "info"
-```
-
-#### `Banner`
-整行警示提示橫幅。
-```python
-Banner(text: str, variant: str = "info")
-```
+### 6.2 表單與輸入控制項
+| 類別 | HTML 工廠方法 | 參數簽名（不含 `view`） | `get()` 回傳 / 專屬方法 |
+| :--- | :--- | :--- | :--- |
+| **`Entry`** | `input()`, `password()` | `(name=None, label=None, placeholder=None, default="", password=False, required=False, width=24, style=None, **opts)` | `str`；覆蓋式 placeholder 不污染 `get()` |
+| **`Textarea`** | `textarea()` | `(name=None, label=None, default="", height=5, width=40, style=None, **opts)` | `str`；內建垂直捲軸 |
+| **`Number`** | `number()` | `(name=None, label=None, default=0, minimum=None, maximum=None, step=1, integer=False, width=12, **opts)` | `int`（`integer=True`）或 `float` |
+| **`Slider`** | `slider()`, `range()` | `(name=None, label=None, default=0, minimum=0, maximum=100, step=1, show_value=True, length=180, **opts)` | `int`（整數 `step`）或 `float` |
+| **`Progress`** | `progress()` | `(name=None, value=0, maximum=100, label=None, length=200, **opts)` | `float` |
+| **`Spinner`** | `spinner()` | `(label=None, length=160, auto_start=True, **opts)` | `start(interval=10) -> Spinner`、`stop() -> Spinner` |
+| **`Checkbox`** | `checkbox()` | `(name=None, text="", checked=False, **opts)` | `bool` |
+| **`Switch`** | `switch()` | `(name=None, text="", checked=False, on_text="開啟", off_text="關閉", **opts)` | `bool`；`toggle() -> Switch` |
+| **`Radio`** | `radio()` | `(name=None, choices=(), default=None, label=None, vertical=True, **opts)` | `str` |
+| **`Select`** | `select()` | `(name=None, choices=(), default=None, label=None, width=18, **opts)` | `str`；`set_choices(choices) -> Select` |
+| **`MultiSelect`** | `multiselect()` | `(name=None, choices=(), default=(), label=None, height=5, width=24, **opts)` | `Tuple[str, ...]` |
+| **`CheckBoxGroup`** | `checkbox_group()` | `(name=None, choices=(), default=(), label=None, vertical=True, **opts)` | `Tuple[str, ...]` |
+| **`Button`** | `button()` | `(text="確定", onclick=None, kind="primary", style=None, **opts)` | `kind`: `primary`/`secondary`/`success`/`warning`/`danger`/`ghost`/`default`；`set_loading(loading=True, text="處理中...") -> Button` |
+| **`FilePicker`** | `file()` | `(name=None, mode="open", default="", label=None, **opts)` | `str`；`mode`: `"open"` \| `"save"` \| `"folder"` |
+| **`ColorPicker`** | `color()` | `(name=None, default="#2563eb", label=None, **opts)` | `str`（`#RRGGBB`） |
+| **`Rating`** | `rating()` | `(name=None, value=0, maximum=5, label=None, **opts)` | `int`（再次點擊相同星數歸零） |
+| **`Search`** | `search()` | `(name=None, placeholder="搜尋...", on_search=None, **opts)` | `str`；按 Enter 或點搜尋鈕觸發 `change` |
 
 ---
 
-### 分隔與間距元件
+## 7. 資料展示與視覺互動模組 (`ezgui.datawidgets`)
 
-- `Separator(orient: str = "horizontal")`：水平或垂直細格線。
-- `Spacer()`：彈性自適應彈簧空白，將後續元件推至版面最底或最右側。
-
----
-
-### 輸入控制項
-
-#### `Entry`
-單行文字輸入框，支援 placeholder、密碼遮罩與必填驗證。
-```python
-Entry(
-    label: str = "",
-    name: str | None = None,
-    value: str = "",
-    placeholder: str = "",
-    password: bool = False,
-    required: bool = False,
-    on_change: Callable | None = None,
-    expand: bool = False,
-)
-```
-
-#### `Textarea`
-多行文字輸入區塊。
-```python
-Textarea(
-    label: str = "",
-    name: str | None = None,
-    value: str = "",
-    height: int = 4,
-    required: bool = False,
-    on_change: Callable | None = None,
-)
-```
-
-#### `Number`
-數值調節步進器 (Spinbox)。
-```python
-Number(
-    label: str = "",
-    name: str | None = None,
-    value: int | float = 0,
-    min_val: int | float = 0,
-    max_val: int | float = 100,
-    step: int | float = 1,
-    on_change: Callable | None = None,
-)
-```
-
-#### `Slider`
-即時拖曳數值滑桿（基於 ttk.Scale 實作）。
-```python
-Slider(
-    label: str = "",
-    name: str | None = None,
-    value: float = 50,
-    min_val: float = 0,
-    max_val: float = 100,
-    step: float = 1,
-    show_value: bool = True,
-    on_change: Callable | None = None,
-    expand: bool = False,
-)
-```
-
----
-
-### 開關與單複選
-
-#### `Switch`
-現代化撥動開關（回傳 True / False）。
-```python
-Switch(label: str = "", name: str | None = None, value: bool = False, on_change: Callable | None = None)
-```
-
-#### `Checkbox`
-傳統核取方塊。
-```python
-Checkbox(label: str = "", name: str | None = None, value: bool = False, on_change: Callable | None = None)
-```
-
-#### `Radio`
-單選鈕按鈕組。
-```python
-Radio(label: str = "", name: str | None = None, options: list[str] = [], value: str = "", on_change: Callable | None = None)
-```
-
-#### `Select`
-下拉式單選選單。
-```python
-Select(label: str = "", name: str | None = None, options: list[str] = [], value: str = "", on_change: Callable | None = None, expand: bool = False)
-```
-
-#### `MultiSelect`
-清單式多選控制項（回傳所選字串之 `list[str]`）。
-```python
-MultiSelect(label: str = "", name: str | None = None, options: list[str] = [], value: list[str] = [], height: int = 4, on_change: Callable | None = None)
-```
-
----
-
-### 進階控制元件
-
-#### `Button`
-通用操作按鈕，支援樣式、尺寸與非同步載入狀態。
-```python
-Button(
-    text: str,
-    variant: str = "primary",  # 可選 "primary", "secondary", "success", "danger", "ghost"
-    size: str = "normal",      # 可選 "small", "normal", "large"
-    disabled: bool = False,
-    on_click: Callable | None = None,
-)
-```
-- `set_loading(loading: bool)`：切換至載入狀態。載入時按鈕文字自動替換為旋轉載入圖示並暫時禁用點擊，防止使用者重複觸發。
-
-#### `Search`
-具備即時搜尋與清除按鈕的搜尋框。
-```python
-Search(
-    placeholder: str = "搜尋...",
-    name: str | None = None,
-    on_search: Callable[[str], None] | None = None,
-    on_change: Callable[[str], None] | None = None,
-    expand: bool = False,
-)
-```
-
-#### `Progress`
-進度條指示器。
-```python
-Progress(value: float = 0, max_val: float = 100, show_label: bool = False, expand: bool = True)
-```
-- `set_value(val: float)`：更新當前進度。
-
-#### `Spinner`
-動態旋轉載入指示圖示。
-```python
-Spinner(size: int = 24)
-```
-
-#### `FilePicker`
-整合檔案選擇對話框的文字路徑輸入欄位。
-```python
-FilePicker(label: str = "", name: str | None = None, mode: str = "open", filetypes: list = [], expand: bool = True)
-```
-
-#### `ColorPicker`
-色碼選擇按鈕（點擊後開啟系統調色盤）。
-```python
-ColorPicker(label: str = "", name: str | None = None, value: str = "#2563eb")
-```
-
-#### `Rating`
-互動式星級評分控制項。
-```python
-Rating(label: str = "", name: str | None = None, max_stars: int = 5, value: int = 5)
-```
-
----
-
-## 6. 資料展示與視覺互動模組 (ezgui.datawidgets)
-
-### `Table`
-現代資料表格，支援欄位標頭點擊升降排序 (▲/▼)、即時搜尋篩選與資料列點擊事件。
-
+### `Table`（工廠方法：`table()`）
 ```python
 Table(
-    headers: list[str],
-    rows: list[list[Any]] = [],
-    striped: bool = True,
-    hover: bool = True,
+    view,
+    name: Optional[str] = None,
+    headers: Any = (),
+    rows: Any = None,
+    stripe: bool = True,
+    sortable: bool = True,
+    selectmode: str = "browse",  # "browse" 單選 | "extended" 多選
     height: int = 8,
-    on_select: Callable[[list[Any] | None], None] | None = None,
+    **opts,
 )
 ```
-#### 方法與屬性
-- `filter(keyword: str) -> None`
-  即時搜尋篩選所有欄位。若字串為空則還原全部資料。
-- `set_rows(rows: list[list[Any]]) -> None`
-  批次替換整張表格資料。
-- `add_row(row: list[Any]) -> None`
-  在表格末尾追加單列資料。
-- `remove_row(index: int) -> None`
-  刪除指定索引列。
-- `selected_index` (*int | None*)：當前選取列索引。
-- `selected_row` (*list[Any] | None*)：當前選取列內容資料清單。
+- `set_rows(rows) -> Table`：整批替換資料，接受 `list[dict]` 或 `list[list/tuple]`。
+- `add_row(row) -> Table`：末尾追加一列（支援 `dict` 或 `list/tuple`）。
+- `clear() -> Table`：清空所有列。
+- `sort_by(col: str) -> None`：依指定欄位切換升降序（自動嘗試 `float` 數值排序，失敗退回字串排序，表頭附加 `▲`/`▼`）。
+- `filter(keyword: str) -> Table`：不區分大小寫即時篩選可見列；空字串還原全部。
+- `selected_rows() -> List[Dict[str, Any]]`：回傳所有選取列之字典清單。
+- `get() -> Union[Dict[str, Any], List[Dict[str, Any]], None]`：多選模式回傳 `list[dict]`，單選模式回傳 `dict | None`。
+- `apply_theme(theme: Dict[str, str]) -> None`：更新斑馬紋顏色。
 
----
-
-### `ListBox`
-單選或多選清單框。
+### `ListBox`（工廠方法：`list()`）
 ```python
-ListBox(
-    items: list[str] = [],
-    select_mode: str = "browse",  # 可選 "browse" (單選) 或 "multiple" / "extended" (複選)
-    height: int = 6,
-    on_select: Callable | None = None,
-    expand: bool = False,
-)
+ListBox(view, name=None, items=(), multiple=False, height=6, width=24, **opts)
 ```
+- `get() -> Union[List[str], str, None]`：`multiple=True` 回傳 `list[str]`，否則回傳 `str | None`。
+- `set_items(items) -> ListBox`：替換清單項目。
 
----
-
-### `TreeView`
-階層式資料樹狀圖。
+### `TreeView`（工廠方法：`tree()`）
 ```python
-TreeView(
-    columns: list[str] = [],
-    select_mode: str = "browse",
-    height: int = 8,
-    on_select: Callable | None = None,
-    expand: bool = True,
-)
+TreeView(view, name=None, height=8, **opts)
 ```
-- `insert(parent: str, text: str, values: list = [], open: bool = False) -> str`
-  插入樹狀節點並回傳節點唯一 ID。
+- `add(text: str, parent: str = "", item_id: Optional[str] = None) -> str`：新增節點並回傳節點 ID。
+- `insert(parent: str = "", text: str = "", item_id: Optional[str] = None, **kw) -> str`：`add()` 的別名（以 `parent` 為首個位置參數）。
+- `get() -> Optional[str]`：回傳目前選取節點的文字。
 
----
-
-### `Image`
-本機影像載入與快取展示元件。
+### `Image`（工廠方法：`image()`）
 ```python
-Image(
-    source: str | None = None,
-    size: tuple[int, int] = (200, 200),
-    alt: str = "圖像預覽",
-)
+Image(view, path=None, width=None, height=None, alt="（圖片無法載入）", **opts)
 ```
-- `set_image(path: str)`：動態載入新路徑圖片。
+- 亦接受 `source=`（`path` 別名）與 `size=(w, h)`。
+- 優先使用 `Pillow (PIL)` 支援 JPG/WebP/BMP 與縮放；未安裝 Pillow 時退回原生 `tk.PhotoImage`（PNG/GIF），載入失敗顯示 `alt`。
+- `set(path: str) -> Image`：動態載入圖片。
 
----
-
-### `Canvas`
-向量幾何繪圖畫布。
+### `Canvas`（工廠方法：`canvas()`）
 ```python
-Canvas(width: int = 300, height: int = 200, bg: str = "#ffffff")
+Canvas(view, name=None, width=320, height=240, bg=None, **opts)
 ```
-- `draw_rect(x1, y1, x2, y2, fill, outline, width)`：繪製矩形。
-- `draw_circle(x, y, radius, fill, outline, width)`：繪製正圓。
-- `draw_line(x1, y1, x2, y2, fill, width)`：繪製直線。
-- `draw_text(x, y, text, fill, font)`：繪製文字。
-- `clear()`：清空所有畫布圖形。
+- `line(x1, y1, x2, y2, color="#2563eb", width=2) -> int`（別名 `draw_line`）
+- `rect(x1, y1, x2, y2, fill="", outline="#2563eb", width=1) -> int`（別名 `draw_rect`）
+- `circle(cx, cy, radius, fill="#2563eb", outline="") -> int`（別名 `draw_circle`）
+- `text(x, y, text, color=None, size=10) -> int`（別名 `draw_text`）
+- `clear() -> Canvas`：清空所有圖形。
 
 ---
 
-## 7. 對話框與通知系統 (ezgui.dialogs)
+## 8. 對話框與通知系統 (`ezgui.dialogs`)
 
-### 標準模態對話框
+所有模態對話框均具備**高容錯位置參數解析**（單一位置參數視為訊息內容；兩個位置參數視為 `(title, msg)`），並支援 `Enter` 確認、`Esc` 取消、自動置中於父視窗與跨平台高對比按鈕。
 
-#### `alert(title: str, message: str, icon: str = "info") -> None`
-彈出提示對話框。
+### `alert(*args, **kwargs) -> None`
+- 支援呼叫：`alert("訊息")`、`alert("標題", "訊息")`、`alert(title="...", message="...", ok_button="確定", parent=None, theme=None)`（亦接受 `msg=`）。
 
-#### `confirm(title: str, message: str, icon: str = "warning") -> bool`
-彈出詢問對話框，回傳使用者是否點擊「確認」(`True` 或 `False`)。
+### `confirm(*args, **kwargs) -> bool`
+- 支援呼叫：`confirm("訊息")`、`confirm("標題", "訊息")`、`confirm(..., yes_text="確定", no_text="取消", parent=None, theme=None)`。
+- 回傳：`True`（確定 / Enter）或 `False`（取消 / Esc）。
 
-#### `prompt(title: str, message: str, default: str = "") -> str | None`
-彈出文字輸入對話框，回傳輸入之字串（若取消則回傳 `None`）。
+### `prompt(*args, **kwargs) -> Optional[str]`
+- 支援呼叫：`prompt("標題", "提示文字", default="", password=False, parent=None, theme=None)`。
+- 回傳：輸入字串，取消時回傳 `None`。
 
-#### `choice(title: str, message: str, options: list[str], default: str = "") -> str | None`
-彈出單選下拉對話框，回傳選取選項。
+### `choice(*args, **kwargs) -> Optional[str]`
+- 支援呼叫：`choice("標題", "說明", choices=[...], default=None, parent=None, theme=None)`（亦接受 `options=`）。雙擊項目或按確定回傳選取字串，取消回傳 `None`。
 
----
+### `toast(msg="", *args, **kwargs) -> tk.Toplevel`
+- 參數：`variant` / `kind`（`"info"` \| `"success"` \| `"warning"` \| `"danger"` \| `"error"`；亦可直接作為第二個位置參數傳入）、`title: Optional[str] = None`、`duration: int = 2500`（毫秒，設 `0` 不自動關閉）、`parent`、`theme`。
 
-### `toast`
-在視窗右下角平滑淡入非模態提示通知，不打斷使用者當前操作。
-```python
-toast(
-    message: str,
-    variant: str = "info",    # 可選 "info", "success", "warning", "danger"
-    duration: float = 3.0,    # 停留秒數
-)
-```
+### `form_dialog(title="表單輸入", schema_or_fields=None, parent=None, theme=None, **kwargs) -> Optional[Dict[str, Any]]`
+- `schema_or_fields`（亦接受 `schema=`、`fields=`）支援：
+  1. `dict`：`{"field_name": {"label": "顯示名稱", "default": "", "type": "password"|"entry"}}` 或 `{"field_name": "顯示名稱"}`
+  2. `list`：元素可為 `dict`（`name`, `label`, `default`, `password`）、`tuple/list`（`(name, label, default)`）或純字串。
+- 回傳：`Dict[str, str]`，取消回傳 `None`。
 
----
+### `open_file(title="開啟檔案", multiple=False, filetypes=None, parent=None, **kw) -> Union[str, Tuple[str, ...], None]`
+- 開啟系統原生檔案選取視窗。`multiple=True` 回傳 `tuple[str, ...] | None`；否則回傳 `str | None`。
 
-### `form_dialog`
-根據結構綱要字典，動態建立並彈出收集資料之對話視窗。
-```python
-form_dialog(title: str, schema: dict[str, dict]) -> dict[str, Any] | None
-```
-#### 呼叫範例：
-```python
-schema = {
-    "host": {"label": "伺服器位址", "type": "entry", "default": "192.168.1.1"},
-    "port": {"label": "通訊埠", "type": "number", "default": 3306},
-    "ssl":  {"label": "啟用加密", "type": "checkbox", "default": True},
-}
-result = form_dialog("資料庫配置", schema)
-# 若點擊確認，回傳: {"host": "192.168.1.1", "port": 3306, "ssl": True}
-# 若點擊取消，回傳 None
-```
-
----
-
-### 檔案選擇對話框
-- `open_file(title="開啟檔案", filetypes=[("文字檔", "*.txt"), ("所有檔案", "*.*")]) -> str`
-  開啟作業系統原生檔案開啟視窗，回傳選取的檔案路徑字串。
-- `save_as(title="儲存檔案", default_ext=".csv", filetypes=[...]) -> str`
-  開啟作業系統原生另存新檔視窗，回傳儲存目標路徑字串。
+### `save_as(title="另存新檔", default="", default_ext="", filetypes=None, content=None, parent=None, **kw) -> Optional[str]`
+- 開啟系統原生另存新檔視窗。若傳入 `content`（`str` 或 `bytes`），會自動將內容寫入目標路徑並回傳路徑字串。
 
 ---
 
