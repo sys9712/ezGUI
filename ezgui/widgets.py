@@ -108,13 +108,21 @@ class Code(Component):
     def __init__(self, view: Any, text: str = "", height: int = 4,
                  style: Optional[Dict[str, Any]] = None, **opts: Any):
         super().__init__(view, style=style, **opts)
-        txt = tk.Text(view.master, height=height, wrap="none", relief="flat", bd=1)
+        theme = view.app.theme
+        border = tk.Frame(view.master, bg=theme["border"], padx=1, pady=1)
+        mark_theme(border, bg="border")
+
+        txt = tk.Text(border, height=height, wrap="none", relief="flat", bd=0,
+                      highlightthickness=0, padx=6, pady=4)
         txt.configure(font=font_of(9, family="Consolas"),
-                      bg=view.app.theme["field"], fg=view.app.theme["fg"])
-        mark_theme(txt, bg="field", fg="fg")
+                      bg=theme["field"], fg=theme["fg"],
+                      insertbackground=theme["fg"])
+        mark_theme(txt, bg="field", fg="fg", insertbackground="fg")
         txt.insert("1.0", str(text))
         txt.configure(state="disabled")
-        self._place(txt, fill="x", pady=4)
+        txt.pack(fill="both", expand=True)
+
+        self._place(border, fill="x", pady=4)
         self._text_widget = txt
         self._value = str(text)
 
@@ -311,17 +319,26 @@ class Textarea(Component):
             mark_theme(lbl, bg="bg", fg="fg")
             lbl.pack(anchor="w", pady=(0, 2))
 
-        txt = tk.Text(frame, height=height, width=width, wrap="word", relief="solid", bd=1)
+        border = tk.Frame(frame, bg=theme["border"], padx=1, pady=1)
+        mark_theme(border, bg="border")
+        border.pack(fill="both", expand=True)
+
+        txt = tk.Text(border, height=height, width=width, wrap="word",
+                      relief="flat", bd=0, highlightthickness=0, padx=6, pady=4)
         style_widget(txt, self.style, theme, kind="field", size=10)
-        bar = ttk.Scrollbar(frame, orient="vertical", command=txt.yview)
+        txt.configure(relief="flat", bd=0, highlightthickness=0)
+        bar = ttk.Scrollbar(border, orient="vertical", command=txt.yview)
         txt.configure(yscrollcommand=bar.set)
 
         txt.insert("1.0", str(default))
         txt.bind("<KeyRelease>", lambda e: self._emit("change"))
+        txt.bind("<FocusIn>", lambda e: border.configure(bg=self.app.theme["primary"]))
+        txt.bind("<FocusOut>", lambda e: border.configure(bg=self.app.theme["border"]))
         txt.pack(side="left", fill="both", expand=True)
         bar.pack(side="right", fill="y")
 
         self._txt = txt
+        self._border = border
         self._focus_target = txt
         self._place(frame, fill="both", expand=True, pady=3)
         self._value = str(default)
