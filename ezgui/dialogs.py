@@ -212,8 +212,13 @@ def prompt(*args: Any, **kwargs: Any) -> Optional[str]:
     lbl.pack(padx=24, pady=(18, 8), anchor="w")
 
     var = tk.StringVar(value=str(default))
-    entry = tk.Entry(win, textvariable=var, font=font_of(10), width=32,
-                     show="*" if password else "", relief="solid", bd=1)
+    entry = tk.Entry(
+        win, textvariable=var, font=font_of(10), width=32,
+        show="*" if password else "", relief="solid", bd=1,
+        bg=theme["field"], fg=theme["fg"], insertbackground=theme["fg"],
+        selectbackground=theme["primary"],
+        selectforeground=theme.get("primary_fg", "#ffffff"),
+    )
     entry.pack(padx=24, pady=(0, 16), ipady=3)
     entry.focus_set()
 
@@ -268,7 +273,12 @@ def choice(*args: Any, **kwargs: Any) -> Optional[str]:
     lbl = tk.Label(win, text=str(msg), bg=theme["bg"], fg=theme["fg"], font=font_of(10))
     lbl.pack(padx=24, pady=(18, 8), anchor="w")
 
-    lb = tk.Listbox(win, height=6, width=32, font=font_of(10), relief="solid", bd=1)
+    lb = tk.Listbox(
+        win, height=6, width=32, font=font_of(10), relief="solid", bd=1,
+        bg=theme["field"], fg=theme["fg"],
+        selectbackground=theme["primary"],
+        selectforeground=theme.get("primary_fg", "#ffffff"),
+    )
     choice_list = [str(c) for c in choices]
     for c in choice_list:
         lb.insert("end", c)
@@ -432,8 +442,13 @@ def form_dialog(title: str = "表單輸入", schema_or_fields: Any = None,
         lbl.grid(row=idx, column=0, sticky="w", pady=4, padx=(0, 8))
 
         var = tk.StringVar(value=str(def_val))
-        ent = tk.Entry(form_frame, textvariable=var, font=font_of(10), width=26,
-                       show="*" if pwd else "", relief="solid", bd=1)
+        ent = tk.Entry(
+            form_frame, textvariable=var, font=font_of(10), width=26,
+            show="*" if pwd else "", relief="solid", bd=1,
+            bg=t["field"], fg=t["fg"], insertbackground=t["fg"],
+            selectbackground=t["primary"],
+            selectforeground=t.get("primary_fg", "#ffffff"),
+        )
         ent.grid(row=idx, column=1, sticky="ew", pady=4)
         inputs[name] = ent
 
