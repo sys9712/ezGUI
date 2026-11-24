@@ -20,11 +20,12 @@ ezGUI 3.0 對話框模組 (ezgui/dialogs.py)
 
 from __future__ import annotations
 
+import sys
 import tkinter as tk
 from tkinter import filedialog
 from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
-from .core import font_of, get_theme, mark_theme, readable_fg
+from .core import create_button, font_of, get_theme, mark_theme, readable_fg
 
 __all__ = [
     "alert", "confirm", "prompt", "choice", "toast",
@@ -59,6 +60,33 @@ def _create_modal(title: str, theme: Dict[str, str], parent: Optional[tk.Widget]
     return win
 
 
+def _dialog_button(parent: tk.Widget, text: str, theme: Dict[str, str],
+                   command: Callable[[], Any], primary: bool = True,
+                   padx: int = 14, pady: int = 4) -> tk.Widget:
+    """建立對話框按鈕，確保在 macOS 與深淺主題下皆有高對比底色與文字。"""
+    is_mac = sys.platform == "darwin"
+    if primary:
+        bg = theme["primary"]
+        fg = theme.get("primary_fg", readable_fg(bg))
+        border = bg
+        fnt = font_of(10, bold=True)
+    else:
+        bg = theme["card"]
+        fg = theme["fg"]
+        border = theme.get("border", "#cbd5e1")
+        fnt = font_of(10)
+
+    return create_button(
+        parent, text=str(text), font=fnt, bg=bg, fg=fg,
+        padx=padx, pady=pady + (1 if is_mac else 0),
+        relief="flat" if is_mac else "solid",
+        bd=0 if is_mac else 1,
+        highlightthickness=1 if is_mac else 0,
+        highlightbackground=border,
+        command=command,
+    )
+
+
 def alert(*args: Any, **kwargs: Any) -> None:
     """
     提示訊息彈窗。
@@ -90,9 +118,8 @@ def alert(*args: Any, **kwargs: Any) -> None:
                    wraplength=420, justify="left")
     lbl.pack(padx=28, pady=(22, 16))
 
-    btn = tk.Button(win, text=str(ok_button), font=font_of(10, bold=True),
-                    bg=theme["primary"], fg=theme.get("primary_fg", "#ffffff"),
-                    padx=16, pady=4, relief="solid", bd=1, command=win.destroy)
+    btn = _dialog_button(win, str(ok_button), theme, command=win.destroy,
+                         primary=True, padx=16, pady=4)
     btn.pack(padx=28, pady=(0, 18))
     btn.focus_set()
 
@@ -139,16 +166,13 @@ def confirm(*args: Any, **kwargs: Any) -> bool:
         result[0] = val
         win.destroy()
 
-    btn_yes = tk.Button(btn_row, text=str(yes_text), font=font_of(10, bold=True),
-                        bg=theme["primary"], fg=theme.get("primary_fg", "#ffffff"),
-                        padx=14, pady=4, relief="solid", bd=1,
-                        command=lambda: _choose(True))
+    btn_yes = _dialog_button(btn_row, str(yes_text), theme,
+                             command=lambda: _choose(True), primary=True, padx=14, pady=4)
     btn_yes.pack(side="left", padx=6)
     btn_yes.focus_set()
 
-    btn_no = tk.Button(btn_row, text=str(no_text), font=font_of(10),
-                       bg=theme["card"], fg=theme["fg"], padx=14, pady=4, relief="solid", bd=1,
-                       command=lambda: _choose(False))
+    btn_no = _dialog_button(btn_row, str(no_text), theme,
+                            command=lambda: _choose(False), primary=False, padx=14, pady=4)
     btn_no.pack(side="left", padx=6)
 
     win.bind("<Return>", lambda e: _choose(True))
@@ -200,14 +224,12 @@ def prompt(*args: Any, **kwargs: Any) -> Optional[str]:
         result[0] = var.get()
         win.destroy()
 
-    btn_ok = tk.Button(btn_row, text="確定", font=font_of(10, bold=True),
-                       bg=theme["primary"], fg=theme.get("primary_fg", "#ffffff"),
-                       padx=14, pady=3, relief="solid", bd=1, command=_submit)
+    btn_ok = _dialog_button(btn_row, "確定", theme, command=_submit,
+                            primary=True, padx=14, pady=3)
     btn_ok.pack(side="right", padx=(8, 0))
 
-    btn_cancel = tk.Button(btn_row, text="取消", font=font_of(10),
-                           bg=theme["card"], fg=theme["fg"], padx=14, pady=3,
-                           relief="solid", bd=1, command=win.destroy)
+    btn_cancel = _dialog_button(btn_row, "取消", theme, command=win.destroy,
+                                primary=False, padx=14, pady=3)
     btn_cancel.pack(side="right")
 
     win.bind("<Return>", lambda e: _submit())
@@ -267,14 +289,12 @@ def choice(*args: Any, **kwargs: Any) -> Optional[str]:
     btn_row = tk.Frame(win, bg=theme["bg"])
     btn_row.pack(padx=24, pady=(0, 18), anchor="e")
 
-    btn_ok = tk.Button(btn_row, text="確定", font=font_of(10, bold=True),
-                       bg=theme["primary"], fg=theme.get("primary_fg", "#ffffff"),
-                       padx=14, pady=3, relief="solid", bd=1, command=_submit)
+    btn_ok = _dialog_button(btn_row, "確定", theme, command=_submit,
+                            primary=True, padx=14, pady=3)
     btn_ok.pack(side="right", padx=(8, 0))
 
-    btn_cancel = tk.Button(btn_row, text="取消", font=font_of(10),
-                           bg=theme["card"], fg=theme["fg"], padx=14, pady=3,
-                           relief="solid", bd=1, command=win.destroy)
+    btn_cancel = _dialog_button(btn_row, "取消", theme, command=win.destroy,
+                                primary=False, padx=14, pady=3)
     btn_cancel.pack(side="right")
 
     win.bind("<Return>", lambda e: _submit())
@@ -424,14 +444,12 @@ def form_dialog(title: str = "表單輸入", schema_or_fields: Any = None,
         result[0] = {k: ent.get() for k, ent in inputs.items()}
         win.destroy()
 
-    btn_ok = tk.Button(btn_row, text="送出", font=font_of(10, bold=True),
-                       bg=t["primary"], fg=t.get("primary_fg", "#ffffff"),
-                       padx=14, pady=3, relief="solid", bd=1, command=_submit)
+    btn_ok = _dialog_button(btn_row, "送出", t, command=_submit,
+                            primary=True, padx=14, pady=3)
     btn_ok.pack(side="right", padx=(8, 0))
 
-    btn_cancel = tk.Button(btn_row, text="取消", font=font_of(10),
-                           bg=t["card"], fg=t["fg"], padx=14, pady=3,
-                           relief="solid", bd=1, command=win.destroy)
+    btn_cancel = _dialog_button(btn_row, "取消", t, command=win.destroy,
+                                primary=False, padx=14, pady=3)
     btn_cancel.pack(side="right")
 
     win.bind("<Return>", lambda e: _submit())

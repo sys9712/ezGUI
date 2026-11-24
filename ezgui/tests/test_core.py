@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../.
 
 from ezgui.core import (
     contrast_ratio, readable_fg, mix_color, resolve_theme,
-    call_handler, ValuesDict,
+    call_handler, ValuesDict, FlatButton, create_button,
 )
 
 
@@ -86,6 +86,63 @@ class TestCore(unittest.TestCase):
         snap = v_dict.snapshot()
         self.assertEqual(snap, {"username": "Alice"})
         self.assertIsNot(snap, v_dict)
+
+    def test_flat_button_contrast_and_interaction(self):
+        import tkinter as tk
+        from ezgui import App
+
+        app = App(title="Button Test", theme="light")
+        try:
+            app.root.withdraw()
+            clicked = []
+            kinds = ["primary", "secondary", "success", "warning", "danger", "ghost"]
+            buttons = {}
+            for kind in kinds:
+                btn = app.button(f"Btn {kind}", kind=kind, onclick=lambda k=kind: clicked.append(k))
+                buttons[kind] = btn
+                if sys.platform == "darwin":
+                    self.assertIsInstance(btn._btn, FlatButton)
+
+            # 檢查淺色與深色主題下，所有按鈕底色與字色皆具足夠對比度
+            for mode in ("light", "dark"):
+                app.set_theme(mode)
+                for kind, btn in buttons.items():
+                    bg = btn._btn.cget("bg")
+                    fg = btn._btn.cget("fg")
+                    ratio = contrast_ratio(bg, fg)
+                    self.assertIsNotNone(ratio, f"{mode}/{kind} 無法計算對比度: bg={bg}, fg={fg}")
+                    self.assertGreaterEqual(ratio, 3.0, f"{mode}/{kind} 對比度過低 ({ratio:.2f}): bg={bg}, fg={fg}")
+
+            # 驗證點擊與停用行為
+            buttons["primary"]._btn.invoke()
+            self.assertEqual(clicked, ["primary"])
+
+            buttons["primary"].set_loading(True, "載入中...")
+            self.assertEqual(str(buttons["primary"]._btn.cget("state")), "disabled")
+            buttons["primary"]._btn.invoke()
+            self.assertEqual(clicked, ["primary"])  # disabled 時不可觸發
+
+            buttons["primary"].set_loading(False)
+            self.assertEqual(str(buttons["primary"]._btn.cget("state")), "normal")
+            buttons["primary"]._btn.invoke()
+            self.assertEqual(clicked, ["primary", "primary"])
+        finally:
+            app.close()
+
+    def test_create_button_platform_factory(self):
+        import tkinter as tk
+        root = tk.Tk()
+        try:
+            root.withdraw()
+            btn = create_button(root, text="OK", bg="#2563eb", fg="#ffffff")
+            if sys.platform == "darwin":
+                self.assertIsInstance(btn, FlatButton)
+                self.assertEqual(btn.cget("bg"), "#2563eb")
+                self.assertEqual(btn.cget("fg"), "#ffffff")
+            else:
+                self.assertIsInstance(btn, tk.Button)
+        finally:
+            root.destroy()
 
 
 if __name__ == "__main__":

@@ -34,7 +34,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
 from .core import (
     Component, ComponentMixin, font_of, mark_theme,
-    safe_configure, style_widget, call_handler,
+    safe_configure, style_widget, call_handler, create_button,
 )
 
 __all__ = [
@@ -732,9 +732,10 @@ class Details(Container):
         self.summary_text = summary
         self.is_open = bool(open_)
 
-        self.btn_toggle = tk.Button(
+        self.btn_toggle = create_button(
             self.frame, text=("▼ " if self.is_open else "▶ ") + summary,
-            command=self.toggle, relief="flat", anchor="w",
+            command=self.toggle, relief="flat", bd=0, highlightthickness=0,
+            anchor="w", padx=4, pady=3,
             font=font_of(10, bold=True), bg=self.app.theme["bg"], fg=self.app.theme["fg"]
         )
         mark_theme(self.btn_toggle, bg="bg", fg="fg")

@@ -35,7 +35,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 from .core import (
     ValuesDict, font_of, get_theme, mark_theme, recolor_tree,
     resolve_theme, safe_configure, style_widget, call_handler,
-    set_current_app,
+    set_current_app, create_button,
 )
 from .containers import View, Row, Col, Grid, Card, Form, Tabs, Details, Div
 
@@ -208,7 +208,7 @@ class App(View):
         # 頂部導覽列容器與底部狀態列
         self._nav_frame = tk.Frame(self.root, bg=self._theme["bg"])
         self._nav_frame.pack(side="top", fill="x")
-        self._nav_buttons: Dict[str, tk.Button] = {}
+        self._nav_buttons: Dict[str, tk.Widget] = {}
 
         self._status_label = tk.Label(self.root, text=str(status), font=font_of(9),
                                       bg=self._theme["bg"], fg=self._theme["muted"], anchor="w")
@@ -323,9 +323,10 @@ class App(View):
                 pages_to_show.append((it, it))
 
         for label, page_name in pages_to_show:
-            btn = tk.Button(
+            btn = create_button(
                 self._nav_frame, text=label, font=font_of(10, bold=True),
-                relief="flat", padx=12, pady=4, cursor="hand2",
+                relief="flat", bd=0, highlightthickness=0,
+                padx=12, pady=4, cursor="hand2",
                 command=lambda p=page_name: self.go(p)
             )
             style_widget(btn, None, self.theme)

@@ -36,7 +36,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
 from .core import (
     Component, ComponentMixin, font_of, mark_theme,
-    safe_configure, style_widget, call_handler, readable_fg,
+    safe_configure, style_widget, call_handler, readable_fg, create_button,
 )
 
 __all__ = [
@@ -191,22 +191,26 @@ class Banner(Component):
                  closable: bool = True, **opts: Any):
         super().__init__(view, **opts)
         self.kind = kind
-        bg_color = view.app.theme.get(kind, view.app.theme["primary"])
-        fg_color = view.app.theme.get(f"{kind}_fg", readable_fg(bg_color))
+        theme_key = kind if kind in view.app.theme else "primary"
+        fg_key = f"{theme_key}_fg"
+        bg_color = view.app.theme[theme_key]
+        fg_color = view.app.theme.get(fg_key, readable_fg(bg_color))
 
         frame = tk.Frame(view.master, bg=bg_color, padx=10, pady=8)
-        mark_theme(frame, bg=kind)
+        mark_theme(frame, bg=theme_key)
 
         icon = self._ICONS.get(kind, "ℹ")
         lbl = tk.Label(frame, text=f"{icon}  {text}", bg=bg_color, fg=fg_color,
                        font=font_of(10), anchor="w", justify="left")
-        mark_theme(lbl, bg=kind, fg=f"{kind}_fg")
+        mark_theme(lbl, bg=theme_key, fg=fg_key)
         lbl.pack(side="left", fill="x", expand=True)
 
         if closable:
-            btn_close = tk.Button(frame, text="✕", font=font_of(10, bold=True),
-                                  bg=bg_color, fg=fg_color, relief="flat", bd=0,
-                                  cursor="hand2", command=self.hide)
+            btn_close = create_button(frame, text="✕", font=font_of(10, bold=True),
+                                      bg=bg_color, fg=fg_color, relief="flat", bd=0,
+                                      highlightthickness=0, padx=6, pady=2,
+                                      cursor="hand2", command=self.hide)
+            mark_theme(btn_close, bg=theme_key, fg=fg_key)
             btn_close.pack(side="right", padx=(8, 0))
 
         self._place(frame, fill="x", pady=4)
@@ -566,8 +570,16 @@ class Switch(Component):
         self._off_text = off_text
         self._state_val = bool(checked)
 
-        btn = tk.Button(view.master, font=font_of(9, bold=True), relief="groove", bd=1,
-                        command=self.toggle, padx=8, pady=2)
+        theme = view.app.theme
+        btn = create_button(
+            view.master, font=font_of(9, bold=True),
+            bg=theme["card"], relief="flat" if sys.platform == "darwin" else "groove",
+            bd=0 if sys.platform == "darwin" else 1,
+            highlightthickness=1 if sys.platform == "darwin" else 0,
+            highlightbackground=theme["border"],
+            command=self.toggle, padx=8, pady=3,
+        )
+        mark_theme(btn, bg="card", highlightbackground="border")
         self._btn = btn
         self._focus_target = btn
         self._update_display()
@@ -579,8 +591,9 @@ class Switch(Component):
         state_txt = self._on_text if self._state_val else self._off_text
         full_text = f"{icon}{self._prefix} {state_txt}".strip()
         theme = self.app.theme
-        color = theme["primary"] if self._state_val else theme["muted"]
-        self._btn.configure(text=full_text, fg=color)
+        fg_key = "link" if self._state_val else "muted"
+        mark_theme(self._btn, fg=fg_key)
+        self._btn.configure(text=full_text, fg=theme[fg_key], bg=theme["card"])
 
     def toggle(self) -> Switch:
         self._state_val = not self._state_val
@@ -791,9 +804,34 @@ class Button(Component):
                  kind: str = "primary", style: Optional[Dict[str, Any]] = None, **opts: Any):
         super().__init__(view, style=style, **opts)
         self._orig_text = str(text)
-        btn = tk.Button(view.master, text=self._orig_text, relief="solid", bd=1,
-                        cursor="hand2", padx=12, pady=4, command=self._on_clicked)
-        style_widget(btn, self.style, view.app.theme, kind=kind, size=10, bold=True)
+        theme = view.app.theme
+        is_mac = sys.platform == "darwin"
+        is_ghost = (kind == "ghost")
+        semantic_kind = "primary" if kind == "info" else kind
+        is_solid_kind = semantic_kind in ("primary", "success", "warning", "danger")
+
+        btn_opts: Dict[str, Any] = {
+            "text": self._orig_text,
+            "cursor": "hand2",
+            "padx": 12,
+            "pady": 5 if is_mac else 4,
+            "command": self._on_clicked,
+        }
+        if is_ghost:
+            btn_opts.update(relief="flat", bd=0, highlightthickness=0)
+        elif is_mac:
+            border_color = theme[semantic_kind] if is_solid_kind else theme["border"]
+            btn_opts.update(
+                relief="flat", bd=0, highlightthickness=1,
+                highlightbackground=border_color,
+            )
+        else:
+            btn_opts.update(relief="solid", bd=1)
+
+        btn = create_button(view.master, **btn_opts)
+        style_widget(btn, self.style, theme, kind=kind, size=10, bold=True)
+        if is_mac and not is_ghost:
+            mark_theme(btn, highlightbackground=semantic_kind if is_solid_kind else "border")
         self._btn = btn
         self._focus_target = btn
         self._place(btn, pady=4)
@@ -835,7 +873,16 @@ class FilePicker(Component):
             lbl.pack(side="left", padx=(0, 6))
 
         btn_txt = "選擇資料夾" if mode == "folder" else ("儲存檔案" if mode == "save" else "選擇檔案")
-        btn = tk.Button(frame, text=btn_txt, font=font_of(9), command=self._pick_file)
+        btn = create_button(
+            frame, text=btn_txt, font=font_of(9), padx=10, pady=3,
+            bg=theme["card"], fg=theme["fg"],
+            relief="flat" if sys.platform == "darwin" else "solid",
+            bd=0 if sys.platform == "darwin" else 1,
+            highlightthickness=1 if sys.platform == "darwin" else 0,
+            highlightbackground=theme["border"],
+            command=self._pick_file,
+        )
+        mark_theme(btn, bg="card", fg="fg", highlightbackground="border")
         btn.pack(side="left", padx=(0, 6))
 
         lbl_path = tk.Label(frame, text=str(default) or "（未選擇）", font=font_of(9),
@@ -878,8 +925,16 @@ class ColorPicker(Component):
             mark_theme(lbl, bg="bg", fg="fg")
             lbl.pack(side="left", padx=(0, 6))
 
-        btn = tk.Button(frame, text=f"■ {default}", font=font_of(10, bold=True),
-                        fg=default, command=self._pick_color)
+        btn = create_button(
+            frame, text=f"■ {default}", font=font_of(10, bold=True),
+            bg=default, fg=readable_fg(default), padx=10, pady=3,
+            relief="flat" if sys.platform == "darwin" else "solid",
+            bd=0 if sys.platform == "darwin" else 1,
+            highlightthickness=1 if sys.platform == "darwin" else 0,
+            highlightbackground=theme["border"],
+            command=self._pick_color,
+        )
+        mark_theme(btn, highlightbackground="border")
         btn.pack(side="left")
         self._btn = btn
         self._value = default
@@ -892,7 +947,7 @@ class ColorPicker(Component):
 
     def _set_raw(self, value: Any) -> None:
         self._value = str(value)
-        self._btn.configure(text=f"■ {self._value}", fg=self._value)
+        self._btn.configure(text=f"■ {self._value}", bg=self._value, fg=readable_fg(self._value))
 
 
 class Rating(Component):
@@ -914,10 +969,12 @@ class Rating(Component):
             mark_theme(lbl, bg="bg", fg="fg")
             lbl.pack(side="left", padx=(0, 6))
 
-        self._stars: List[tk.Button] = []
+        self._stars: List[tk.Widget] = []
         for i in range(1, self.maximum + 1):
-            btn = tk.Button(frame, text="☆", font=font_of(14), relief="flat", bd=0,
-                            cursor="hand2", command=lambda n=i: self._set_star(n))
+            btn = create_button(frame, text="☆", font=font_of(14), relief="flat", bd=0,
+                                highlightthickness=0, bg=theme["bg"], padx=2, pady=0,
+                                cursor="hand2", command=lambda n=i: self._set_star(n))
+            mark_theme(btn, bg="bg")
             btn.pack(side="left", padx=1)
             self._stars.append(btn)
 
@@ -953,11 +1010,21 @@ class Search(Component):
 
         var = tk.StringVar()
         entry = tk.Entry(frame, textvariable=var, font=font_of(10), relief="solid", bd=1)
+        style_widget(entry, None, theme, kind="field", size=10)
         entry.pack(side="left", fill="x", expand=True, ipady=3, padx=(0, 6))
         entry.bind("<Return>", lambda e: self._do_search())
 
-        btn = tk.Button(frame, text="搜尋", font=font_of(9, bold=True),
-                        command=self._do_search)
+        btn = create_button(
+            frame, text="搜尋", font=font_of(9, bold=True), padx=10, pady=4,
+            relief="flat" if sys.platform == "darwin" else "solid",
+            bd=0 if sys.platform == "darwin" else 1,
+            highlightthickness=1 if sys.platform == "darwin" else 0,
+            highlightbackground=theme["primary"],
+            command=self._do_search,
+        )
+        style_widget(btn, None, theme, kind="primary", size=9, bold=True)
+        if sys.platform == "darwin":
+            mark_theme(btn, highlightbackground="primary")
         btn.pack(side="left")
 
         self._var = var

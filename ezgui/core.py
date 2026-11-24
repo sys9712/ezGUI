@@ -46,6 +46,7 @@ __all__ = [
     "contrast_ratio", "font_of", "safe_configure", "style_widget",
     "mark_theme", "recolor_tree", "call_handler", "ValuesDict",
     "ComponentMixin", "Component", "get_current_app", "set_current_app", "get_active_view",
+    "FlatButton", "create_button",
 ]
 
 _CURRENT_ACTIVE_APP: Optional[Any] = None
@@ -321,23 +322,25 @@ def style_widget(widget: tk.Widget, style: Optional[Dict[str, Any]], theme: Dict
                  italic: bool = False, underline: bool = False) -> Dict[str, Any]:
     """
     【思路】：將 ezGUI 風格的通用 style dict 轉譯為 tkinter 可接受的具體設定。
-    支援 kind: "card", "field", "heading", "link", "primary", "danger" 等語意色彩。
+    支援 kind: "card", "field", "heading", "link", "primary", "secondary",
+    "ghost", "info", "success", "warning", "danger" 等語意色彩。
     """
     style = dict(style or {})
     cfg: Dict[str, Any] = {}
+    semantic_kind = "primary" if kind == "info" else kind
 
     # 背景色彩判定
     if "bg" in style:
         cfg["bg"] = style["bg"]
-    elif kind == "card":
+    elif semantic_kind in ("card", "secondary"):
         cfg["bg"] = theme["card"]
         mark_theme(widget, bg="card")
-    elif kind == "field":
+    elif semantic_kind == "field":
         cfg["bg"] = theme["field"]
         mark_theme(widget, bg="field")
-    elif kind in ("primary", "success", "warning", "danger"):
-        cfg["bg"] = theme[kind]
-        mark_theme(widget, bg=kind)
+    elif semantic_kind in ("primary", "success", "warning", "danger"):
+        cfg["bg"] = theme[semantic_kind]
+        mark_theme(widget, bg=semantic_kind)
     else:
         cfg["bg"] = theme["bg"]
         mark_theme(widget, bg="bg")
@@ -345,17 +348,19 @@ def style_widget(widget: tk.Widget, style: Optional[Dict[str, Any]], theme: Dict
     # 前景/文字色彩判定
     if "fg" in style:
         cfg["fg"] = style["fg"]
-    elif kind in ("primary", "success", "warning", "danger"):
-        cfg["fg"] = theme.get(f"{kind}_fg", readable_fg(cfg.get("bg", theme[kind])))
-        mark_theme(widget, fg=f"{kind}_fg")
-    elif kind == "link":
+    elif "bg" in style:
+        cfg["fg"] = readable_fg(style["bg"])
+    elif semantic_kind in ("primary", "success", "warning", "danger"):
+        cfg["fg"] = theme.get(f"{semantic_kind}_fg", readable_fg(cfg.get("bg", theme[semantic_kind])))
+        mark_theme(widget, fg=f"{semantic_kind}_fg")
+    elif semantic_kind == "link":
         cfg["fg"] = theme["link"]
         mark_theme(widget, fg="link")
         underline = True
-    elif kind == "muted":
+    elif semantic_kind == "muted":
         cfg["fg"] = theme["muted"]
         mark_theme(widget, fg="muted")
-    elif kind == "heading":
+    elif semantic_kind == "heading":
         cfg["fg"] = theme["heading"]
         mark_theme(widget, fg="heading")
     else:
@@ -373,6 +378,228 @@ def style_widget(widget: tk.Widget, style: Optional[Dict[str, Any]], theme: Dict
 
     safe_configure(widget, cfg)
     return cfg
+
+
+class FlatButton(tk.Label):
+    """
+    【重點元件】：跨平台高對比自繪扁平按鈕（基於 tk.Label 實作）。
+
+    【為什麼需要它】：
+    macOS 的 Aqua 原生 tk.Button 會強制忽略 bg/background 設定，永遠以系統淺灰/白色
+    底色繪製按鈕，卻同時套用 fg/foreground。當按鈕設定為深色背景配白色文字（如 primary、
+    success、danger，或深色主題按鈕）時，在 macOS 上會出現「白底配白字」完全看不清的災難。
+    tk.Label 在 macOS/Windows/Linux 上皆 100% 忠實呈現 bg/fg/邊框，因此以 FlatButton
+    封裝完整按鈕互動（Hover、Press、Disabled、拖離取消、鍵盤焦點與空白鍵/Enter 觸發），
+    並完整相容 tk.Button 的 configure/cget/invoke 介面與即時主題切換。
+    """
+
+    _EXTRA_KEYS = ("command", "activebackground", "activeforeground")
+
+    def __init__(self, master: Optional[tk.Misc] = None, **kw: Any):
+        self._command: Optional[Callable[[], Any]] = kw.pop("command", None)
+        self._custom_active_bg: Optional[str] = kw.pop("activebackground", None)
+        self._custom_active_fg: Optional[str] = kw.pop("activeforeground", None)
+        self._custom_disabled_fg: Optional[str] = kw.get("disabledforeground")
+        kw.pop("default", None)
+        kw.pop("overrelief", None)
+
+        kw.setdefault("cursor", "hand2")
+        kw.setdefault("takefocus", 1)
+        kw.setdefault("anchor", "center")
+
+        self._normal_cursor: str = str(kw.get("cursor", "hand2"))
+        self._hovered: bool = False
+        self._pressed: bool = False
+        self._is_disabled: bool = str(kw.get("state", "normal")).lower() == "disabled"
+
+        super().__init__(master, **kw)
+
+        self._normal_bg: str = str(super().cget("bg"))
+        self._normal_fg: str = str(super().cget("fg"))
+        self._sync_disabled_fg()
+        if self._is_disabled:
+            super().configure(cursor="")
+
+        self.bind("<Enter>", self._on_enter)
+        self.bind("<Leave>", self._on_leave)
+        self.bind("<ButtonPress-1>", self._on_press)
+        self.bind("<ButtonRelease-1>", self._on_release)
+        self.bind("<space>", self._on_key_activate)
+        self.bind("<Return>", self._on_key_activate)
+
+    def _compute_hover_bg(self) -> str:
+        if self._custom_active_bg:
+            return self._custom_active_bg
+        lum = _luminance(self._normal_bg)
+        if lum is None:
+            return self._normal_bg
+        if lum < 0.5:
+            return mix_color(self._normal_bg, "#ffffff", 0.14)
+        return mix_color(self._normal_bg, "#0f172a", 0.08)
+
+    def _compute_press_bg(self) -> str:
+        base = self._custom_active_bg or self._normal_bg
+        lum = _luminance(base)
+        if lum is None:
+            return base
+        if lum < 0.5:
+            return mix_color(base, "#000000", 0.18)
+        return mix_color(base, "#0f172a", 0.16)
+
+    def _sync_disabled_fg(self) -> None:
+        if self._custom_disabled_fg:
+            return
+        if _parse_rgb(self._normal_bg) and _parse_rgb(self._normal_fg):
+            muted = mix_color(self._normal_fg, self._normal_bg, 0.42)
+            try:
+                super().configure(disabledforeground=muted)
+            except tk.TclError:
+                pass
+
+    def _apply_visual_state(self) -> None:
+        if self._is_disabled:
+            super().configure(bg=self._normal_bg, fg=self._normal_fg, cursor="")
+            return
+        if self._pressed and self._hovered:
+            bg = self._compute_press_bg()
+            fg = self._custom_active_fg or self._normal_fg
+        elif self._hovered:
+            bg = self._compute_hover_bg()
+            fg = self._custom_active_fg or self._normal_fg
+        else:
+            bg = self._normal_bg
+            fg = self._normal_fg
+        super().configure(bg=bg, fg=fg, cursor=self._normal_cursor)
+
+    def _on_enter(self, _event: Any = None) -> None:
+        self._hovered = True
+        if not self._is_disabled:
+            self._apply_visual_state()
+
+    def _on_leave(self, _event: Any = None) -> None:
+        self._hovered = False
+        if not self._is_disabled:
+            self._apply_visual_state()
+
+    def _on_press(self, _event: Any = None) -> None:
+        if self._is_disabled:
+            return
+        self._pressed = True
+        try:
+            self.focus_set()
+        except tk.TclError:
+            pass
+        self._apply_visual_state()
+
+    def _on_release(self, event: Any = None) -> None:
+        if not self._pressed:
+            return
+        self._pressed = False
+        inside = self._hovered
+        if event is not None:
+            try:
+                inside = (0 <= event.x <= self.winfo_width() and 0 <= event.y <= self.winfo_height())
+            except tk.TclError:
+                pass
+        self._hovered = inside
+        self._apply_visual_state()
+        if inside and not self._is_disabled:
+            self.invoke()
+
+    def _on_key_activate(self, _event: Any = None) -> None:
+        if not self._is_disabled:
+            self.invoke()
+
+    def invoke(self) -> Any:
+        """觸發按鈕指令（若按鈕未停用）。"""
+        if not self._is_disabled and callable(self._command):
+            return self._command()
+        return None
+
+    def keys(self) -> List[str]:
+        base = list(super().keys())
+        for k in self._EXTRA_KEYS:
+            if k not in base:
+                base.append(k)
+        return base
+
+    def cget(self, key: str) -> Any:
+        if key == "command":
+            return self._command
+        if key == "activebackground":
+            return self._custom_active_bg or self._compute_hover_bg()
+        if key == "activeforeground":
+            return self._custom_active_fg or self._normal_fg
+        if key in ("bg", "background"):
+            return self._normal_bg
+        if key in ("fg", "foreground"):
+            return self._normal_fg
+        return super().cget(key)
+
+    def configure(self, cnf: Optional[Dict[str, Any]] = None, **kw: Any) -> Any:
+        if cnf:
+            kw = {**cnf, **kw}
+        if not kw:
+            return super().configure()
+
+        if "command" in kw:
+            self._command = kw.pop("command")
+        if "activebackground" in kw:
+            self._custom_active_bg = kw.pop("activebackground")
+        if "activeforeground" in kw:
+            self._custom_active_fg = kw.pop("activeforeground")
+        if "disabledforeground" in kw:
+            self._custom_disabled_fg = kw["disabledforeground"]
+        kw.pop("default", None)
+        kw.pop("overrelief", None)
+
+        bg_updated = False
+        if "bg" in kw:
+            self._normal_bg = str(kw.pop("bg"))
+            bg_updated = True
+        if "background" in kw:
+            self._normal_bg = str(kw.pop("background"))
+            bg_updated = True
+
+        fg_updated = False
+        if "fg" in kw:
+            self._normal_fg = str(kw.pop("fg"))
+            fg_updated = True
+        if "foreground" in kw:
+            self._normal_fg = str(kw.pop("foreground"))
+            fg_updated = True
+
+        cursor_updated = False
+        if "cursor" in kw:
+            self._normal_cursor = str(kw.pop("cursor"))
+            cursor_updated = True
+
+        state_updated = False
+        if "state" in kw:
+            self._is_disabled = str(kw["state"]).lower() == "disabled"
+            if self._is_disabled:
+                self._pressed = False
+            state_updated = True
+
+        res = super().configure(**kw) if kw else None
+        if bg_updated or fg_updated:
+            self._sync_disabled_fg()
+        if bg_updated or fg_updated or state_updated or cursor_updated:
+            self._apply_visual_state()
+        return res
+
+    config = configure
+
+
+def create_button(master: Optional[tk.Misc] = None, **kw: Any) -> tk.Widget:
+    """
+    【重點工廠】：跨平台建立按鈕控制項。
+    在 macOS 上使用 FlatButton 以解決 Aqua 原生 tk.Button 忽略背景色、造成淺色字看不清的問題；
+    在 Windows / Linux 上使用標準 tk.Button。
+    """
+    if sys.platform == "darwin":
+        return FlatButton(master, **kw)
+    return tk.Button(master, **kw)
 
 
 def recolor_tree(widget: tk.Widget, theme: Dict[str, str]) -> None:
