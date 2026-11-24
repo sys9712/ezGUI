@@ -214,12 +214,14 @@ def prompt(*args: Any, **kwargs: Any) -> Optional[str]:
     var = tk.StringVar(value=str(default))
     entry = tk.Entry(
         win, textvariable=var, font=font_of(10), width=32,
-        show="*" if password else "", relief="solid", bd=1,
+        show="*" if password else "", relief="flat", bd=0,
+        highlightthickness=1, highlightbackground=theme["border"],
+        highlightcolor=theme["primary"],
         bg=theme["field"], fg=theme["fg"], insertbackground=theme["fg"],
         selectbackground=theme["primary"],
         selectforeground=theme.get("primary_fg", "#ffffff"),
     )
-    entry.pack(padx=24, pady=(0, 16), ipady=3)
+    entry.pack(padx=24, pady=(0, 16), ipady=4)
     entry.focus_set()
 
     btn_row = tk.Frame(win, bg=theme["bg"])
@@ -274,7 +276,9 @@ def choice(*args: Any, **kwargs: Any) -> Optional[str]:
     lbl.pack(padx=24, pady=(18, 8), anchor="w")
 
     lb = tk.Listbox(
-        win, height=6, width=32, font=font_of(10), relief="solid", bd=1,
+        win, height=6, width=32, font=font_of(10), relief="flat", bd=0,
+        highlightthickness=1, highlightbackground=theme["border"],
+        highlightcolor=theme["primary"],
         bg=theme["field"], fg=theme["fg"],
         selectbackground=theme["primary"],
         selectforeground=theme.get("primary_fg", "#ffffff"),
@@ -444,12 +448,14 @@ def form_dialog(title: str = "表單輸入", schema_or_fields: Any = None,
         var = tk.StringVar(value=str(def_val))
         ent = tk.Entry(
             form_frame, textvariable=var, font=font_of(10), width=26,
-            show="*" if pwd else "", relief="solid", bd=1,
+            show="*" if pwd else "", relief="flat", bd=0,
+            highlightthickness=1, highlightbackground=t["border"],
+            highlightcolor=t["primary"],
             bg=t["field"], fg=t["fg"], insertbackground=t["fg"],
             selectbackground=t["primary"],
             selectforeground=t.get("primary_fg", "#ffffff"),
         )
-        ent.grid(row=idx, column=1, sticky="ew", pady=4)
+        ent.grid(row=idx, column=1, sticky="ew", pady=4, ipady=3)
         inputs[name] = ent
 
     btn_row = tk.Frame(win, bg=t["bg"], padx=20, pady=(0, 16))

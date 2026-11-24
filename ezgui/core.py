@@ -338,7 +338,18 @@ def style_widget(widget: tk.Widget, style: Optional[Dict[str, Any]], theme: Dict
     elif semantic_kind == "field":
         cfg["bg"] = theme["field"]
         cfg["insertbackground"] = theme["fg"]
-        mark_theme(widget, bg="field", insertbackground="fg")
+        cfg["relief"] = "flat"
+        cfg["bd"] = 0
+        cfg["highlightthickness"] = 1
+        cfg["highlightbackground"] = theme["border"]
+        cfg["highlightcolor"] = theme["primary"]
+        mark_theme(
+            widget,
+            bg="field",
+            insertbackground="fg",
+            highlightbackground="border",
+            highlightcolor="primary",
+        )
     elif semantic_kind in ("primary", "success", "warning", "danger"):
         cfg["bg"] = theme[semantic_kind]
         mark_theme(widget, bg=semantic_kind)
